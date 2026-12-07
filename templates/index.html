@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kantor Virtual AI - Telegram Delivery</title>
+    <script src="https://cloudflare.com"></script>
+    <style>
+        body { margin: 0; background: #1a1c2c; color: white; font-family: 'Segoe UI', sans-serif; display: flex; flex-direction: column; align-items: center; }
+        #header { width: 100%; background: #292b40; padding: 12px 15px; display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center; box-sizing: border-box; border-bottom: 2px solid #4a4e69; }
+        button { background: #00b894; color: white; border: none; padding: 10px 16px; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 13px; }
+        button:hover { background: #00cec9; }
+        canvas { background: #f4e8d1; border: 3px solid #4a4e69; border-radius: 10px; margin-top: 12px; max-width: 95vw; height: auto; box-shadow: 0 8px 25px rgba(0,0,0,0.5); }
+        #log-box { width: 800px; max-width: 95vw; background: #11131f; border: 1px solid #4a4e69; border-radius: 6px; padding: 10px; margin-top: 10px; height: 140px; overflow-y: auto; font-family: monospace; font-size: 12px; color: #55efc4; box-sizing: border-box; }
+    </style>
+</head>
+<body>
+    <div id="header">
+        <div><strong>🏢 KANTOR VIRTUAL AI (3x SEHARI)</strong><br><small>Kirim ke Telegram: 12:00, 18:00 & 21:00 WIB</small></div>
+        <button onclick="mulaiKerja()">▶ Buat & Kirim ke Telegram Sekarang</button>
+    </div>
+    <canvas id="officeCanvas" width="800" height="420"></canvas>
+    <div id="log-box">[Sistem Cloud] Kantor aktif 24 jam. Siap mengirim video ke Telegram HP...</div>
+
+    <script>
+        const socket = io();
+        const canvas = document.getElementById('officeCanvas');
+        const ctx = canvas.getContext('2d');
+        const logBox = document.getElementById('log-box');
+
+        const meja = [
+            { nama: "Bos / Ide", x: 130, y: 110, warna: "#e17055" },
+            { nama: "Illustrator 2D", x: 400, y: 110, warna: "#0984e3" },
+            { nama: "Voice Actor", x: 670, y: 110, warna: "#6c5ce7" },
+            { nama: "Editor Video", x: 250, y: 290, warna: "#00b894" },
+            { nama: "Kurir Telegram", x: 550, y: 290, warna: "#fdcb6e" }
+        ];
+
+        let karyawan = meja.map((m, i) => ({
+            id: i, nama: m.nama, x: m.x, y: m.y + 42, targetX: m.x, targetY: m.y + 42,
+            warna: m.warna, pesan: "Standby...", aktif: false
+        }));
+
+        socket.on('update_status', (data) => {
+            const k = karyawan[data.agent_id];
+            if (k) {
+                karyawan.forEach(emp => emp.aktif = false);
+                k.aktif = true;
+                k.pesan = data.pesan;
+                k.targetX = meja[data.agent_id].x + (Math.random() * 16 - 8);
+                k.targetY = meja[data.agent_id].y + 42;
+            }
+            logBox.innerHTML += `<br>[${new Date().toLocaleTimeString()}] <b>${data.nama}:</b> ${data.pesan}`;
+            logBox.scrollTop = logBox.scrollHeight;
+        });
+
+        function mulaiKerja() {
+            fetch('/jalankan_manual');
+        }
+
+        function gambarKantor() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.strokeStyle = "#e2d4b7";
+            for(let x=0; x<800; x+=40) { ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,420); ctx.stroke(); }
+            for(let y=0; y<420; y+=40) { ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(800,y); ctx.stroke(); }
+
+            meja.forEach(m => {
+                ctx.fillStyle = "#8d6e63";
+                ctx.fillRect(m.x - 45, m.y - 22, 90, 44);
+                ctx.fillStyle = "#2d3436";
+                ctx.fillRect(m.x - 14, m.y - 12, 28, 18);
+                ctx.fillStyle = "#333";
+                ctx.font = "bold 12px sans-serif";
+                ctx.textAlign = "center";
+                ctx.fillText(m.nama, m.x, m.y - 28);
+            });
+
+            karyawan.forEach(k => {
+                k.x += (k.targetX - k.x) * 0.08;
+                k.y += (k.targetY - k.y) * 0.08;
+                let bounce = k.aktif ? Math.sin(Date.now() / 120) * 4 : 0;
+
+                ctx.fillStyle = k.warna;
+                ctx.beginPath();
+                ctx.arc(k.x, k.y + bounce, 15, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = "#2d3436";
+                ctx.lineWidth = 2;
+                ctx.stroke();
+
+                if (k.aktif && k.pesan) {
+                    ctx.font = "11px sans-serif";
+                    let lebarTeks = ctx.measureText(k.pesan).width + 18;
+                    ctx.fillStyle = "white";
+                    ctx.fillRect(k.x - lebarTeks/2, k.y - 48 + bounce, lebarTeks, 24);
+                    ctx.strokeStyle = "#2d3436";
+                    ctx.strokeRect(k.x - lebarTeks/2, k.y - 48 + bounce, lebarTeks, 24);
+                    ctx.fillStyle = "#111";
+                    ctx.fillText(k.pesan, k.x, k.y - 32 + bounce);
+                }
+            });
+            requestAnimationFrame(gambarKantor);
+        }
+        gambarKantor();
+    </script>
+</body>
+</html>

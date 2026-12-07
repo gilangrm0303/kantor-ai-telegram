@@ -1,0 +1,6 @@
+google-genai
+edge-tts
+requests
+flask
+flask-socketio
+apscheduler
